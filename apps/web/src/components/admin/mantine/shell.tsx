@@ -46,7 +46,7 @@ const NAV: { title: string; items: Item[] }[] = [
   {
     title: "Operations",
     items: [
-      { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/admin", label: "Today", icon: LayoutDashboard },
       { href: "/admin/calendar", label: "Calendar", icon: CalendarDays },
       { href: "/admin/jobs", label: "Jobs", icon: ClipboardList },
       { href: "/admin/bookings", label: "Bookings", icon: Briefcase },
