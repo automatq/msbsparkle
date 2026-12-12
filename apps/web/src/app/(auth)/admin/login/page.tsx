@@ -76,6 +76,12 @@ export default async function AdminLoginPage({ searchParams }: PageProps<"/admin
       <Button type="submit" size="lg" className="h-12 w-full text-base">
         Sign in
       </Button>
+      <Link
+        href="/admin/forgot-password"
+        className="block text-center text-sm text-muted-foreground underline"
+      >
+        Forgot your password?
+      </Link>
     </form>
   );
 }
