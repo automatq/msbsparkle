@@ -1,15 +1,19 @@
 import Image from "next/image";
+import { ArrowLeft, MapPin } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { StatusBadge } from "@/components/admin/ui";
 import {
   Checklist,
   OfferButtons,
   PhotoUpload,
   ProgressButtons,
 } from "@/components/cleaner/job-actions";
+import { RoomStrip, homeBlocks } from "@/components/marketing/room-strip";
+import { buttonVariants } from "@/components/ui/button";
+import { StatusWord } from "@/components/ui/status-word";
 import { currentCleaner } from "@/modules/cleaner/current";
 import { getJobDetail } from "@/modules/cleaner/service";
+import { serviceHue } from "@/modules/marketing/hues";
 import { formatInZone } from "@/modules/shared/dates";
 
 export const dynamic = "force-dynamic";
@@ -35,25 +39,38 @@ export default async function CleanerJobPage({ params }: PageProps<"/cleaner/job
   // Same rules the server enforces: buttons only appear when the action would be accepted.
   const active = can.isOpen;
 
+  const hue = serviceHue(job.service.slug);
+  const notes = [
+    ["Entry", addr.entryInstructions],
+    ["Parking", addr.parkingInstructions],
+    ["Customer", job.customerNotes],
+    ["Dispatch", job.internalNotes],
+  ].filter((n): n is [string, string] => !!n[1]);
+
   return (
-    <div className="space-y-5">
+    <div data-hue={hue} className="space-y-12">
       <div>
-        <Link href="/cleaner" className="text-xs text-muted-foreground">
-          ← Today
+        <Link
+          href="/cleaner"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          Today
         </Link>
-        <h1 className="text-lg font-semibold">
-          {formatInZone(job.scheduledStartAt, job.timezone, "EEEE, MMM d")} · {job.windowStartLocal}
-          –{job.windowEndLocal}
-        </h1>
-        <div className="mt-1 flex items-center gap-2">
-          <StatusBadge status={job.status} />
-          <span className="text-xs text-muted-foreground">
-            {job.booking.bookingNumber} · ~{Math.round((job.estimatedMinutes / 60) * 10) / 10}h
-            {teammates.length
-              ? ` · with ${teammates.map((t) => t.cleaner.firstName).join(", ")}`
-              : ""}
+        <h1 className="mt-4 text-4xl font-semibold sm:text-5xl">
+          {formatInZone(job.scheduledStartAt, job.timezone, "EEEE, MMM d")}
+          <span className="narrow block text-muted-foreground">
+            {job.windowStartLocal}–{job.windowEndLocal}
           </span>
-        </div>
+        </h1>
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <StatusWord status={job.status} />
+          <span className="narrow">{job.booking.bookingNumber}</span>
+          <span>~{Math.round((job.estimatedMinutes / 60) * 10) / 10}h</span>
+          {teammates.length ? (
+            <span>with {teammates.map((t) => t.cleaner.firstName).join(", ")}</span>
+          ) : null}
+        </p>
       </div>
 
       {can.canRespond ? <OfferButtons jobId={job.id} /> : null}
@@ -66,68 +83,71 @@ export default async function CleanerJobPage({ params }: PageProps<"/cleaner/job
         />
       ) : null}
       {job.status === "COMPLETED" ? (
-        <p className="rounded-lg bg-emerald-50 p-3 text-center text-sm text-emerald-800">
-          Completed{" "}
-          {job.completedAt ? formatInZone(job.completedAt, job.timezone, "MMM d, h:mm a") : ""}
+        <p className="wide text-xl font-semibold text-success">
+          Done{" "}
+          <span className="font-normal text-muted-foreground">
+            {job.completedAt ? formatInZone(job.completedAt, job.timezone, "MMM d, h:mm a") : ""}
+          </span>
         </p>
       ) : null}
 
-      <section className="rounded-xl border p-3 text-sm">
-        <p className="font-medium">
-          {addr.line1}
-          {addr.line2 ? `, ${addr.line2}` : ""}
-        </p>
-        <p className="text-muted-foreground">
-          {addr.city} {addr.postalCode}
-        </p>
-        <a
-          href={`https://www.google.com/maps/dir/?api=1&destination=${mapsQ}`}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-1 inline-block text-primary underline"
-        >
-          Open in Maps
-        </a>
-        {addr.entryInstructions ? (
-          <p className="mt-2">
-            <span className="text-xs text-muted-foreground">Entry: </span>
-            {addr.entryInstructions}
-          </p>
-        ) : null}
-        {addr.parkingInstructions ? (
-          <p>
-            <span className="text-xs text-muted-foreground">Parking: </span>
-            {addr.parkingInstructions}
-          </p>
-        ) : null}
-        {job.customerNotes ? (
-          <p className="mt-2">
-            <span className="text-xs text-muted-foreground">Customer: </span>
-            {job.customerNotes}
-          </p>
-        ) : null}
-        {job.internalNotes ? (
-          <p className="mt-1">
-            <span className="text-xs text-muted-foreground">Dispatch: </span>
-            {job.internalNotes}
-          </p>
+      <section>
+        <h2 className="text-2xl font-semibold">Where</h2>
+        <div className="mt-4 flex flex-wrap items-start justify-between gap-4 border-t border-foreground pt-4">
+          <div>
+            <p className="wide text-xl font-semibold">
+              {addr.line1}
+              {addr.line2 ? `, ${addr.line2}` : ""}
+            </p>
+            <p className="text-muted-foreground">
+              {addr.city} <span className="narrow">{addr.postalCode}</span>
+            </p>
+          </div>
+          <a
+            href={`https://www.google.com/maps/dir/?api=1&destination=${mapsQ}`}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            <MapPin aria-hidden />
+            Open in Maps
+          </a>
+        </div>
+        {notes.length ? (
+          <dl className="mt-4">
+            {notes.map(([k, v]) => (
+              <div key={k} className="grid gap-1 border-t py-3 sm:grid-cols-[7rem_1fr]">
+                <dt className="text-sm text-muted-foreground">{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
         ) : null}
         {can.canSeeCustomer ? (
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p className="mt-3 text-sm text-muted-foreground">
             {job.customer.firstName} {job.customer.lastName} ·{" "}
-            <a href={`tel:${job.customer.phone}`} className="underline">
+            <a href={`tel:${job.customer.phone}`} className="text-foreground underline">
               {job.customer.phone}
             </a>
           </p>
         ) : null}
       </section>
 
-      <section className="rounded-xl border p-3 text-sm">
-        <p className="font-medium">
+      <section>
+        <h2 className="text-2xl font-semibold">
           {job.service.name}
           {job.isFirstCleanUpgrade ? " · first-clean upgrade" : ""}
-        </p>
-        <p className="text-muted-foreground">
+        </h2>
+        <RoomStrip
+          hue={hue}
+          blocks={homeBlocks({
+            bedrooms: job.bedrooms,
+            bathrooms: Number(job.bathrooms),
+            extras: extras.length,
+          })}
+          className="mt-4"
+        />
+        <p className="mt-3 text-muted-foreground">
           {job.bedrooms} bed · {job.bathrooms.toString()} bath
           {job.sqft ? ` · ${job.sqft} sq ft` : ""}
         </p>
@@ -142,8 +162,8 @@ export default async function CleanerJobPage({ params }: PageProps<"/cleaner/job
       </section>
 
       {job.checklist.length ? (
-        <section className="rounded-xl border p-3">
-          <h2 className="mb-2 font-medium">Checklist</h2>
+        <section>
+          <h2 className="text-2xl font-semibold">Checklist</h2>
           <Checklist
             jobId={job.id}
             editable={can.canEditChecklist}
@@ -159,32 +179,36 @@ export default async function CleanerJobPage({ params }: PageProps<"/cleaner/job
       ) : null}
 
       {can.canSeePhotos ? (
-        <section className="rounded-xl border p-3">
-          <h2 className="mb-2 font-medium">Photos</h2>
-          {job.photos.length ? (
-            <div className="mb-3 grid grid-cols-3 gap-2">
-              {job.photos.map((p) => (
-                <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
-                  <Image
-                    src={p.url}
-                    alt={p.kind}
-                    width={300}
-                    height={300}
-                    unoptimized
-                    className="aspect-square w-full rounded-lg object-cover"
-                  />
-                  <span className="text-xs text-muted-foreground">{p.kind.toLowerCase()}</span>
-                </a>
-              ))}
-            </div>
-          ) : null}
-          {can.canAddPhotos ? (
-            <div className="grid grid-cols-3 gap-2">
-              <PhotoUpload jobId={job.id} kind="BEFORE" />
-              <PhotoUpload jobId={job.id} kind="AFTER" />
-              <PhotoUpload jobId={job.id} kind="ISSUE" />
-            </div>
-          ) : null}
+        <section>
+          <h2 className="text-2xl font-semibold">Photos</h2>
+          <div className="mt-4 border-t border-foreground pt-4">
+            {job.photos.length ? (
+              <div className="mb-3 grid grid-cols-3 gap-2">
+                {job.photos.map((p) => (
+                  <a key={p.id} href={p.url} target="_blank" rel="noreferrer">
+                    <Image
+                      src={p.url}
+                      alt={p.kind}
+                      width={300}
+                      height={300}
+                      unoptimized
+                      className="aspect-square w-full rounded-xl object-cover"
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      {p.kind.charAt(0) + p.kind.slice(1).toLowerCase()}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            ) : null}
+            {can.canAddPhotos ? (
+              <div className="grid grid-cols-3 gap-2">
+                <PhotoUpload jobId={job.id} kind="BEFORE" />
+                <PhotoUpload jobId={job.id} kind="AFTER" />
+                <PhotoUpload jobId={job.id} kind="ISSUE" />
+              </div>
+            ) : null}
+          </div>
         </section>
       ) : null}
     </div>

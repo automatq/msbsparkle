@@ -48,32 +48,35 @@ export function TrackingLive({ token, initial }: { token: string; initial: Track
   }[view.status];
 
   return (
-    <div className="space-y-4" data-testid="tracking">
-      <div className="flex items-center gap-3">
+    <div className="space-y-8" data-testid="tracking">
+      <div className="flex items-center gap-4">
         {view.cleaner.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- cleaner photos can be on any host
-          <img src={view.cleaner.photoUrl} alt="" className="size-14 rounded-full object-cover" />
+          <img src={view.cleaner.photoUrl} alt="" className="size-16 rounded-full object-cover" />
         ) : (
-          <div className="flex size-14 items-center justify-center rounded-full bg-muted text-xl font-semibold">
+          <div className="wide flex size-16 shrink-0 items-center justify-center rounded-full bg-well text-2xl font-semibold">
             {name.slice(0, 1)}
           </div>
         )}
         <div>
-          <h1 className="text-xl font-semibold" data-testid="tracking-headline">
+          <h1 className="text-3xl font-semibold sm:text-4xl" data-testid="tracking-headline">
             {headline}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Arrival window {view.window.start}–{view.window.end}
+          <p className="mt-1 text-muted-foreground">
+            Arrival window{" "}
+            <span className="narrow">
+              {view.window.start}–{view.window.end}
+            </span>
           </p>
         </div>
       </div>
 
       {view.status === "on_the_way" ? (
-        <div className="rounded-xl border p-4">
+        <div className="border-t border-foreground pt-5">
           {view.etaAt ? (
             <>
               <p className="text-sm text-muted-foreground">Estimated arrival</p>
-              <p className="text-3xl font-semibold" data-testid="tracking-eta">
+              <p className="wide text-6xl font-semibold" data-testid="tracking-eta">
                 {timeIn(view.etaAt, view.timezone)}
               </p>
               <p className="text-sm text-muted-foreground">
@@ -83,7 +86,7 @@ export function TrackingLive({ token, initial }: { token: string; initial: Track
               </p>
             </>
           ) : (
-            <p className="text-sm">We&apos;ll show an arrival time as soon as we have one.</p>
+            <p>We&apos;ll show an arrival time as soon as we have one.</p>
           )}
         </div>
       ) : null}
@@ -93,13 +96,13 @@ export function TrackingLive({ token, initial }: { token: string; initial: Track
         <img
           src={view.mapUrl}
           alt={`Map showing ${name} and your home`}
-          className="w-full rounded-xl border"
+          className="w-full rounded-3xl"
           width={600}
           height={360}
         />
       ) : null}
 
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {view.status === "on_the_way"
           ? "This page updates by itself. Location is shared only while your cleaner is on the way."
           : view.status === "scheduled"

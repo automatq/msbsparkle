@@ -23,11 +23,11 @@ export default async function ConfirmPaymentPage({ params }: PageProps<"/account
     : null;
 
   return (
-    <div className="max-w-lg space-y-4">
-      <h1 className="text-2xl font-semibold">Confirm your payment</h1>
+    <div className="max-w-xl space-y-6">
+      <h1 className="text-5xl font-semibold">Confirm your payment</h1>
       {charge.status === "REQUIRES_ACTION" ? (
         <>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-lg text-muted-foreground">
             Your bank asked you to confirm the {formatCents(charge.cardCents)} payment
             {charge.job ? ` for your ${charge.job.service.name.toLowerCase()} on ${when}` : ""}. You
             may be asked to approve it in your banking app.
@@ -41,7 +41,7 @@ export default async function ConfirmPaymentPage({ params }: PageProps<"/account
             : "This payment doesn't need confirming any more."}
         </p>
       )}
-      <Link href="/account/payment" className="text-sm underline">
+      <Link href="/account/payment" className="inline-block text-sm underline underline-offset-4">
         Back to payment settings
       </Link>
     </div>

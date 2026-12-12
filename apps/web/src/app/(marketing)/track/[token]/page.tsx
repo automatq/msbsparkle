@@ -16,7 +16,7 @@ export default async function TrackPage({ params }: PageProps<"/track/[token]">)
   const view = await getTrackingView(token);
   if (!view) notFound();
   return (
-    <div className="mx-auto max-w-xl px-4 py-8">
+    <div className="mx-auto max-w-2xl px-6 pt-6">
       <TrackingLive token={token} initial={view} />
     </div>
   );

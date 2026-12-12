@@ -5,6 +5,7 @@ import { loadStripe } from "@stripe/stripe-js";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { STRIPE_APPEARANCE } from "./stripe-appearance";
 
 const pk = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = pk ? loadStripe(pk) : null;
@@ -21,23 +22,11 @@ export function CardStep({
   if (!stripePromise)
     return <p className="text-sm text-destructive">Stripe publishable key is missing.</p>;
   return (
-    <Elements stripe={stripePromise} options={{ clientSecret, appearance: APPEARANCE }}>
+    <Elements stripe={stripePromise} options={{ clientSecret, appearance: STRIPE_APPEARANCE }}>
       <CardForm onConfirmed={onConfirmed} />
     </Elements>
   );
 }
-
-/** Stripe's fields drawn like ours: filled, no outline, the same corners (globals.css). */
-const APPEARANCE = {
-  theme: "flat" as const,
-  variables: {
-    colorPrimary: "#0c0c0d",
-    colorBackground: "#f4f4f4",
-    colorText: "#0c0c0d",
-    borderRadius: "12px",
-    spacingUnit: "4px",
-  },
-};
 
 function CardForm({ onConfirmed }: { onConfirmed: (setupIntentId: string) => Promise<void> }) {
   const stripe = useStripe();
