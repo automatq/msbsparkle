@@ -7,6 +7,7 @@ test("admin creates an API key, uses it, and revokes it", async ({ page, request
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(/\/admin$/);
 
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("link", { name: "API keys" }).click();
   await expect(page.getByRole("heading", { name: "API keys" })).toBeVisible();
   const name = `e2e ${Date.now()}`;

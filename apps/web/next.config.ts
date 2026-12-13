@@ -23,6 +23,9 @@ const embedAncestors =
     .join(" ") || "*";
 
 const nextConfig: NextConfig = {
+  // In development only: the bars of the site and the admin sit along the bottom, so Next's
+  // indicator goes to the top, where it covers nothing you press.
+  devIndicators: { position: "top-right" },
   experimental: {
     serverActions: {
       // Job photos are compressed in the browser first; Vercel caps request bodies at 4.5 MB.

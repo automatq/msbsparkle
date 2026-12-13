@@ -23,6 +23,7 @@ test("admin adds a checklist, a service that uses it, and an add-on; customers c
   const addOn = `Spice rack ${run}`;
 
   await login(page);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("link", { name: "Catalog" }).click();
   await expect(page.getByRole("heading", { name: "Catalog" })).toBeVisible();
 

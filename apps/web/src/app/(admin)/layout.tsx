@@ -2,7 +2,7 @@ import "@mantine/core/styles.layer.css";
 import "@mantine/dates/styles.layer.css";
 import { colorSchemeScript } from "@/components/admin/mantine/color-scheme-script";
 import { AdminMantineProvider } from "@/components/admin/mantine/provider";
-import { AdminShell } from "@/components/admin/mantine/shell";
+import { AdminShell } from "@/components/admin/shell/admin-shell";
 import { signOut } from "@/modules/auth/config";
 import { requireRole } from "@/modules/auth/session";
 import { brandName } from "@/modules/shared/site";
