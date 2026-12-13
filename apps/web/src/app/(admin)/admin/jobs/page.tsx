@@ -12,10 +12,13 @@ import {
 } from "@mantine/core";
 import Link from "next/link";
 import { Suspense } from "react";
+import { VisitInspector } from "@/components/admin/inspectors/visit-inspector";
 import { JobFilters } from "@/components/admin/mantine/job-filters";
 import { PageHeader } from "@/components/admin/mantine/page-header";
 import { StatusPill } from "@/components/admin/mantine/status-badge";
+import { InspectorLoading, WithInspector } from "@/components/admin/shell/inspector";
 import { buttonVariants } from "@/components/ui/button";
+import { hrefWith } from "@/modules/admin/list-params";
 import { visibleRegions } from "@/modules/admin/regions";
 import { requireRole } from "@/modules/auth/session";
 import { prisma } from "@/modules/db/client";
@@ -54,6 +57,10 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
   const status = str("status");
   const regionId = str("region");
   const q = str("q");
+  // A visit opened beside the list; the list then shows only what tells the rows apart.
+  const openId = str("open");
+  const compact = openId !== "";
+  const openHref = (id: string) => hrefWith("/admin/jobs", p, { open: id });
 
   const jobs = await prisma.job.findMany({
     where: {
@@ -99,7 +106,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
       day: "numeric",
     });
 
-  return (
+  const list = (
     <Stack gap="lg">
       <PageHeader
         title="Visits"
@@ -129,27 +136,32 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
       </Suspense>
 
       <Paper p={0}>
-        <TableScrollContainer minWidth={960}>
+        <TableScrollContainer minWidth={compact ? 480 : 960}>
           <Table stickyHeader striped>
             <TableThead>
               <TableTr>
                 <TableTh>When</TableTh>
-                <TableTh>Booking</TableTh>
+                {compact ? null : <TableTh>Booking</TableTh>}
                 <TableTh>Customer</TableTh>
-                <TableTh>Service</TableTh>
-                <TableTh>Region</TableTh>
+                {compact ? null : <TableTh>Service</TableTh>}
+                {compact ? null : <TableTh>Region</TableTh>}
                 <TableTh>Cleaner</TableTh>
                 <TableTh>Status</TableTh>
-                <TableTh>Payment</TableTh>
-                <TableTh ta="right">Total</TableTh>
+                {compact ? null : <TableTh>Payment</TableTh>}
+                {compact ? null : <TableTh ta="right">Total</TableTh>}
               </TableTr>
             </TableThead>
             <TableTbody>
               {jobs.map((j) => (
-                <TableTr key={j.id}>
+                <TableTr
+                  key={j.id}
+                  aria-current={j.id === openId ? "true" : undefined}
+                  className="aria-current:bg-well-strong!"
+                >
                   <TableTd style={{ whiteSpace: "nowrap" }}>
                     <Link
-                      href={`/admin/jobs/${j.id}`}
+                      href={openHref(j.id)}
+                      scroll={false}
                       className="font-medium hover:underline"
                       data-date={dateColumnToLocalDate(j.scheduledDate)}
                     >
@@ -159,16 +171,20 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
                       {j.windowStartLocal}–{j.windowEndLocal}
                     </Text>
                   </TableTd>
+                  {compact ? null : (
+                    <TableTd>
+                      <Text span ff="monospace" size="xs">
+                        {j.booking.bookingNumber}
+                      </Text>
+                    </TableTd>
+                  )}
                   <TableTd>
-                    <Text span ff="monospace" size="xs">
-                      {j.booking.bookingNumber}
-                    </Text>
+                    <Link href={openHref(j.id)} scroll={false} className="hover:underline">
+                      {j.customer.firstName} {j.customer.lastName}
+                    </Link>
                   </TableTd>
-                  <TableTd>
-                    {j.customer.firstName} {j.customer.lastName}
-                  </TableTd>
-                  <TableTd>{j.service.name}</TableTd>
-                  <TableTd>{j.region.name}</TableTd>
+                  {compact ? null : <TableTd>{j.service.name}</TableTd>}
+                  {compact ? null : <TableTd>{j.region.name}</TableTd>}
                   <TableTd>
                     {j.assignments
                       .map((a) => `${a.cleaner.firstName} ${a.cleaner.lastName[0]}.`)
@@ -181,19 +197,23 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
                   <TableTd>
                     <StatusPill status={j.status} />
                   </TableTd>
-                  <TableTd>
-                    <StatusPill status={j.paymentStatus} />
-                  </TableTd>
-                  <TableTd ta="right" style={{ fontVariantNumeric: "tabular-nums" }}>
-                    {formatCents(j.activeQuote?.totalCents ?? 0)}
-                  </TableTd>
+                  {compact ? null : (
+                    <TableTd>
+                      <StatusPill status={j.paymentStatus} />
+                    </TableTd>
+                  )}
+                  {compact ? null : (
+                    <TableTd ta="right" style={{ fontVariantNumeric: "tabular-nums" }}>
+                      {formatCents(j.activeQuote?.totalCents ?? 0)}
+                    </TableTd>
+                  )}
                 </TableTr>
               ))}
               {jobs.length === 0 ? (
                 <TableTr>
-                  <TableTd colSpan={9}>
+                  <TableTd colSpan={compact ? 4 : 9}>
                     <Text ta="center" c="dimmed" py="xl">
-                      No jobs match these filters.
+                      No visits match these filters.
                     </Text>
                   </TableTd>
                 </TableTr>
@@ -203,5 +223,21 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
         </TableScrollContainer>
       </Paper>
     </Stack>
+  );
+
+  const closeHref = hrefWith("/admin/jobs", p, { open: null });
+  return (
+    <WithInspector
+      inspector={
+        openId ? (
+          // The list shows at once; the visit follows while its suggestions are worked out.
+          <Suspense key={openId} fallback={<InspectorLoading closeHref={closeHref} />}>
+            <VisitInspector ctx={ctx} id={openId} closeHref={closeHref} />
+          </Suspense>
+        ) : null
+      }
+    >
+      {list}
+    </WithInspector>
   );
 }

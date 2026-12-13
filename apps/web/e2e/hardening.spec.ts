@@ -55,6 +55,8 @@ test("job page ranks cleaners with reasons and one-click assign works", async ({
   await adminLogin(page);
   await page.goto(`/admin/jobs?from=2020-01-01&to=2030-01-01&q=${bookingNumber}`);
   await page.locator("table tbody tr td a").first().click();
+  // The list opens the visit beside it; the whole visit is a page of its own.
+  await page.getByTestId("inspector-full").click();
   await page.waitForURL(/\/admin\/jobs\/[^/?]+$/);
   await expect(page.getByText("Suggested")).toBeVisible();
   const suggestions = page.locator('[data-testid^="suggest-"]');
@@ -151,4 +153,33 @@ test("first-run setup is gone once an admin exists", async ({ request }) => {
   expect((await request.get("/setup")).status()).toBe(404);
   const login = await request.get("/admin/login");
   expect(await login.text()).not.toContain("Finish setup");
+});
+
+test("a visit opens beside the list, and its key assigns the best pick", async ({ page }) => {
+  const bookingNumber = await bookTorontoJob(page);
+  await adminLogin(page);
+  await page.goto(`/admin/jobs?from=2020-01-01&to=2030-01-01&q=${bookingNumber}`);
+  await page.locator("table tbody tr td a").first().click();
+
+  // Opened beside the list, which keeps its filter.
+  const inspector = page.getByTestId("inspector");
+  await expect(inspector).toBeVisible();
+  await expect(page).toHaveURL(/[?&]open=/);
+  await expect(page).toHaveURL(new RegExp(`q=${bookingNumber}`));
+  await expect(page.locator("table tbody tr[aria-current]")).toHaveCount(1);
+  await expect(inspector).toContainText(bookingNumber);
+  await expect(page.getByTestId("inspector-status")).toHaveAttribute("data-status", "CONFIRMED");
+
+  // One press: the best pick is assigned and the panel says so.
+  const key = page.getByTestId("inspector-key");
+  await expect(key).toHaveText(/^Assign \S+/);
+  await key.click();
+  await expect(page.getByText("Done").first()).toBeVisible();
+  await expect(page.getByTestId("inspector-status")).toHaveAttribute("data-status", "ASSIGNED");
+
+  // Escape closes it, back to the same list.
+  await page.keyboard.press("Escape");
+  await expect(inspector).toHaveCount(0);
+  await expect(page).not.toHaveURL(/[?&]open=/);
+  await expect(page).toHaveURL(new RegExp(`q=${bookingNumber}`));
 });

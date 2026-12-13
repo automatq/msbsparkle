@@ -70,6 +70,8 @@ test("cleaner: OTP login, accept assignment, check in, checklist, photo, check o
   await adminLogin(ap);
   await ap.goto(`/admin/jobs?from=2020-01-01&to=2030-01-01&q=${bookingNumber}`);
   await ap.locator("table tbody tr td a").first().click();
+  // The list opens the visit beside it; the whole visit is a page of its own.
+  await ap.getByTestId("inspector-full").click();
   await ap.waitForURL(/\/admin\/jobs\/[^/?]+$/);
   const jobUrl = ap.url();
   await ap.getByTestId("assign-cleaner").click();

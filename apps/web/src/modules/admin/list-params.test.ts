@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { oneOf, pageParam, param, skipTake, sortParam } from "./list-params";
+import { hrefWith, oneOf, pageParam, param, skipTake, sortParam } from "./list-params";
 
 describe("list params", () => {
   it("reads single string params only", () => {
@@ -36,5 +36,18 @@ describe("list params", () => {
     });
     expect(sortParam({ sort: "name" }, keys, fallback)).toEqual({ key: "name", dir: "desc" });
     expect(sortParam({ sort: "password" }, keys, fallback)).toEqual(fallback);
+  });
+
+  it("builds a list address with some params changed and the rest kept", () => {
+    const p = { status: "CONFIRMED", q: "ada", page: "2", tags: ["a", "b"] };
+    expect(hrefWith("/admin/jobs", p, { open: "j1" })).toBe(
+      "/admin/jobs?status=CONFIRMED&q=ada&page=2&open=j1",
+    );
+    expect(hrefWith("/admin/jobs", { open: "j1", q: "ada" }, { open: null })).toBe(
+      "/admin/jobs?q=ada",
+    );
+    expect(hrefWith("/admin/jobs", {}, { open: null })).toBe("/admin/jobs");
+    // Values are encoded, not passed through.
+    expect(hrefWith("/admin/jobs", { q: "a&b" }, {})).toBe("/admin/jobs?q=a%26b");
   });
 });

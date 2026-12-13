@@ -68,6 +68,8 @@ test.describe("admin dispatch", () => {
     await login(page, "admin@msbsparkle.local");
     await page.goto(`/admin/jobs?from=2020-01-01&to=2030-01-01&q=${bookingNumber}`);
     await page.locator("table tbody tr td a").first().click();
+    // The list opens the visit beside it; the whole visit is a page of its own.
+    await page.getByTestId("inspector-full").click();
     await page.waitForURL(/\/admin\/jobs\/[^/?]+$/);
     await page.getByTestId("assign-cleaner").click();
     await page.getByRole("option", { name: "Amara Okafor" }).click();
@@ -98,10 +100,14 @@ test.describe("admin dispatch", () => {
     const torontoRow = p2.locator("table tbody tr", { hasText: "Toronto" }).first();
     const href = await torontoRow.locator("td a").first().getAttribute("href");
     await admin.close();
-    expect(href).toMatch(/\/admin\/jobs\//);
+    const jobId = new URL(href!, "http://x").searchParams.get("open");
+    expect(jobId).toBeTruthy();
 
-    await page.goto(href!);
+    await page.goto(`/admin/jobs/${jobId}`);
     await expect(page.getByText("don't have access to this region")).toBeVisible();
+    // Nor beside the list.
+    await page.goto(`/admin/jobs?open=${jobId}`);
+    await expect(page.getByTestId("inspector")).toContainText("isn't in your list");
     await page.goto("/admin/jobs?from=2020-01-01&to=2030-01-01");
     await expect(page.locator("table tbody tr", { hasText: "Toronto" })).toHaveCount(0);
   });
