@@ -48,3 +48,19 @@ export function sortParam<K extends string>(
   if (!key) return fallback;
   return { key, dir: param(p, "dir") === "asc" ? "asc" : "desc" };
 }
+
+/**
+ * The address of this list with some params changed: `null` removes one. Everything else in the
+ * URL (filters, sort, page) is kept, so opening a row beside the list doesn't lose the view.
+ */
+export function hrefWith(
+  path: string,
+  p: SearchParams,
+  changes: Record<string, string | null>,
+): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(p)) if (typeof v === "string" && !(k in changes)) q.set(k, v);
+  for (const [k, v] of Object.entries(changes)) if (v !== null) q.set(k, v);
+  const s = q.toString();
+  return s ? `${path}?${s}` : path;
+}

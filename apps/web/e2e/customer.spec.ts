@@ -128,6 +128,8 @@ test("customer can rate and tip a completed visit; the cleaner's earnings includ
   await ap.waitForURL(/\/admin$/);
   await ap.goto(`/admin/jobs?from=2020-01-01&to=2030-01-01&q=${bookingNumber}`);
   await ap.locator("table tbody tr td a").first().click();
+  // The list opens the visit beside it; the whole visit is a page of its own.
+  await ap.getByTestId("inspector-full").click();
   await ap.waitForURL(/\/admin\/jobs\/[^/?]+$/);
   await ap.getByTestId("assign-cleaner").click();
   await ap.getByRole("option", { name: "Daniel Reyes" }).click();
