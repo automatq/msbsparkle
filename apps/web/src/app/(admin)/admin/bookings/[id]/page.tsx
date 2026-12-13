@@ -44,7 +44,7 @@ export default async function BookingPage({ params }: PageProps<"/admin/bookings
       },
     },
   });
-  if (!b) notFound();
+  if (!b || b.organizationId !== ctx.orgId) notFound();
   try {
     assertRegionAccess(ctx, b.regionId);
   } catch {
