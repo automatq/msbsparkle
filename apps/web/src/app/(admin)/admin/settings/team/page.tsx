@@ -6,7 +6,7 @@ import { requireRole } from "@/modules/auth/session";
 import { prisma } from "@/modules/db/client";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Team" };
+export const metadata = { title: "Admins" };
 
 /** Who can sign in to the admin, and what they can see. Super admins only. */
 export default async function TeamPage() {
@@ -22,7 +22,7 @@ export default async function TeamPage() {
   return (
     <Stack gap="lg">
       <PageHeader
-        title="Team"
+        title="Admins"
         description="People who can sign in to this admin. New members get an email with a link to choose their own password."
       />
       <TeamPanel members={members} regions={regions} />

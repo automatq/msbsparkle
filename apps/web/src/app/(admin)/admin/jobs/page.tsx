@@ -102,7 +102,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
   return (
     <Stack gap="lg">
       <PageHeader
-        title="Jobs"
+        title="Visits"
         description={
           jobs.length === 300
             ? "First 300 visits"

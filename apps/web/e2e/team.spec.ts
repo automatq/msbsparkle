@@ -23,8 +23,9 @@ test("super admin invites a region admin, promotes them, then removes them", asy
   const email = `nina-${Date.now()}@example.com`;
   await login(page, "admin@msbsparkle.local");
   await page.waitForURL(/\/admin$/);
-  await page.getByRole("link", { name: "Team" }).click();
-  await expect(page.getByRole("heading", { name: "Team" })).toBeVisible();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("link", { name: "Admins", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Admins" })).toBeVisible();
   // The signed-in admin is listed, and can't change themselves.
   await expect(page.getByTestId("team-admin@msbsparkle.local")).toContainText("(you)");
 
@@ -67,8 +68,11 @@ test("super admin invites a region admin, promotes them, then removes them", asy
 
   await login(nina.page, email, PASSWORD);
   await nina.page.waitForURL(/\/admin$/);
-  // A region admin has no Team page: not in the menu, and not by URL.
-  await expect(nina.page.getByRole("link", { name: "Team" })).toHaveCount(0);
+  // A region admin has no Admins page: not in Settings, and not by URL.
+  await nina.page.getByRole("link", { name: "Settings", exact: true }).click();
+  const ninaSettings = nina.page.getByRole("navigation", { name: "Settings" });
+  await expect(ninaSettings.getByRole("link", { name: "Regions" })).toBeVisible();
+  await expect(ninaSettings.getByRole("link", { name: "Admins" })).toHaveCount(0);
   await nina.page.goto("/admin/settings/team");
   await expect(nina.page).not.toHaveURL(/settings\/team/);
 
@@ -87,7 +91,10 @@ test("super admin invites a region admin, promotes them, then removes them", asy
   await expect(nina.page).toHaveURL(/\/admin\/login/);
   await login(nina.page, email, PASSWORD);
   await nina.page.waitForURL(/\/admin$/);
-  await expect(nina.page.getByRole("link", { name: "Team" })).toBeVisible();
+  await nina.page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(
+    nina.page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Admins" }),
+  ).toBeVisible();
 
   // Remove from the team: signed out, and the password no longer gets them in.
   page.once("dialog", (d) => d.accept());
