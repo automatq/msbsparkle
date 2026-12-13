@@ -33,10 +33,22 @@ const promoSchema = z.object({
 });
 export type PromoInput = z.input<typeof promoSchema>;
 
+/** A promo code of the caller's company (ids come from the browser). */
+async function ownPromo(orgId: string, id: string): Promise<void> {
+  const own = await prisma.promoCode.count({ where: { id, organizationId: orgId } });
+  if (!own) throw new Error("Promo code not found.");
+}
+
 export async function savePromoAction(raw: PromoInput): Promise<ActionResult> {
   try {
     const ctx = await getCtx("SUPER_ADMIN");
     const d = promoSchema.parse(raw);
+    if (d.regionIds.length) {
+      const own = await prisma.region.count({
+        where: { id: { in: d.regionIds }, organizationId: ctx.orgId },
+      });
+      if (own !== new Set(d.regionIds).size) throw new ForbiddenError("No access to this region");
+    }
     const data = {
       code: d.code,
       type: d.type,
@@ -52,8 +64,10 @@ export async function savePromoAction(raw: PromoInput): Promise<ActionResult> {
       endsAt: d.endsAt ? new Date(`${d.endsAt}T23:59:59Z`) : null,
       active: d.active,
     };
-    if (d.id) await prisma.promoCode.update({ where: { id: d.id }, data });
-    else await prisma.promoCode.create({ data: { ...data, organizationId: ctx.orgId } });
+    if (d.id) {
+      await ownPromo(ctx.orgId, d.id);
+      await prisma.promoCode.update({ where: { id: d.id }, data });
+    } else await prisma.promoCode.create({ data: { ...data, organizationId: ctx.orgId } });
     revalidatePath("/admin/promos");
     return { ok: true, message: "Promo saved." };
   } catch (e) {
@@ -63,7 +77,8 @@ export async function savePromoAction(raw: PromoInput): Promise<ActionResult> {
 
 export async function togglePromoAction(id: string, active: boolean): Promise<ActionResult> {
   try {
-    await getCtx("SUPER_ADMIN");
+    const ctx = await getCtx("SUPER_ADMIN");
+    await ownPromo(ctx.orgId, id);
     await prisma.promoCode.update({ where: { id }, data: { active } });
     revalidatePath("/admin/promos");
     return { ok: true };
@@ -79,10 +94,11 @@ export async function setApplicationStatusAction(
 ): Promise<ActionResult> {
   try {
     const ctx = await getCtx("SUPER_ADMIN", "REGION_ADMIN");
-    const app = await prisma.cleanerApplication.findUniqueOrThrow({
-      where: { id },
+    const app = await prisma.cleanerApplication.findFirst({
+      where: { id, organizationId: ctx.orgId },
       select: { regionId: true },
     });
+    if (!app) throw new Error("Application not found.");
     // Applications without a matched region are handled by super admins.
     if (!ctx.isSuperAdmin && (!app.regionId || !ctx.regionIds.includes(app.regionId)))
       throw new ForbiddenError("No access to this application");
@@ -110,8 +126,12 @@ export type CityInput = z.input<typeof citySchema>;
 
 export async function saveCityAction(id: string, raw: CityInput): Promise<ActionResult> {
   try {
-    await getCtx("SUPER_ADMIN");
+    const ctx = await getCtx("SUPER_ADMIN");
     const d = citySchema.parse(raw);
+    const own = await prisma.city.count({
+      where: { id, region: { organizationId: ctx.orgId } },
+    });
+    if (!own) throw new Error("City not found.");
     const city = await prisma.city.update({
       where: { id },
       data: {

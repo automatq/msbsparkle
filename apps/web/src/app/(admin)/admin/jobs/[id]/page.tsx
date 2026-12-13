@@ -76,7 +76,7 @@ export default async function JobPage({ params }: PageProps<"/admin/jobs/[id]">)
       charges: { include: { refunds: true }, orderBy: { createdAt: "asc" } },
     },
   });
-  if (!job) notFound();
+  if (!job || job.organizationId !== ctx.orgId) notFound();
   try {
     assertRegionAccess(ctx, job.regionId);
   } catch {

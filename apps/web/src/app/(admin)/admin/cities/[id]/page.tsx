@@ -7,10 +7,10 @@ import { prisma } from "@/modules/db/client";
 export const dynamic = "force-dynamic";
 
 export default async function CityAdminPage({ params }: PageProps<"/admin/cities/[id]">) {
-  await requireRole("/admin/login", "SUPER_ADMIN");
+  const ctx = await requireRole("/admin/login", "SUPER_ADMIN");
   const { id } = await params;
   const city = await prisma.city.findUnique({ where: { id }, include: { region: true } });
-  if (!city) notFound();
+  if (!city || city.region.organizationId !== ctx.orgId) notFound();
   return (
     <div className="max-w-3xl space-y-4">
       <p className="text-xs text-muted-foreground">

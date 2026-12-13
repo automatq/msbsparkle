@@ -26,12 +26,50 @@ async function adminCtx(): Promise<Ctx> {
 function actorOf(ctx: Ctx): Actor {
   return { type: "ADMIN", id: ctx.userId };
 }
-async function jobRegionId(jobId: string): Promise<string> {
-  return (await prisma.job.findUniqueOrThrow({ where: { id: jobId }, select: { regionId: true } }))
-    .regionId;
+/*
+ * Every action below looks its record up by id, so each first checks that the record belongs to
+ * the caller's company and then that the caller may manage its region. assertRegionAccess alone
+ * isn't enough: it lets a super admin through for any region id, their company's or not.
+ */
+
+/** A region of the caller's company that they may manage. */
+async function assertOwnRegion(ctx: Ctx, regionId: string): Promise<void> {
+  assertRegionAccess(ctx, regionId);
+  const own = await prisma.region.count({ where: { id: regionId, organizationId: ctx.orgId } });
+  if (!own) throw new ForbiddenError("No access to this region");
 }
-/** Region admins may only touch customers who have booked in one of their regions. */
+/** A visit of the caller's company, in a region they manage. */
+async function assertJobAccess(ctx: Ctx, jobId: string): Promise<void> {
+  const job = await prisma.job.findFirst({
+    where: { id: jobId, organizationId: ctx.orgId },
+    select: { regionId: true },
+  });
+  if (!job) throw new Error("Visit not found.");
+  assertRegionAccess(ctx, job.regionId);
+}
+/** A booking of the caller's company, in a region they manage. */
+async function assertBookingAccess(ctx: Ctx, bookingId: string): Promise<void> {
+  const booking = await prisma.booking.findFirst({
+    where: { id: bookingId, organizationId: ctx.orgId },
+    select: { regionId: true },
+  });
+  if (!booking) throw new Error("Booking not found.");
+  assertRegionAccess(ctx, booking.regionId);
+}
+/** A cleaner of the caller's company (who may be put on a visit the caller manages). */
+async function assertOwnCleaner(ctx: Ctx, cleanerId: string): Promise<void> {
+  const own = await prisma.cleaner.count({ where: { id: cleanerId, organizationId: ctx.orgId } });
+  if (!own) throw new Error("Cleaner not found.");
+}
+/**
+ * A customer of the caller's company; region admins only while the customer has booked in one
+ * of their regions.
+ */
 async function assertCustomerAccess(ctx: Ctx, customerId: string): Promise<void> {
+  const own = await prisma.customer.count({
+    where: { id: customerId, organizationId: ctx.orgId },
+  });
+  if (!own) throw new Error("Customer not found.");
   if (ctx.isSuperAdmin) return;
   const inRegion = await prisma.booking.count({
     where: { customerId, regionId: { in: ctx.regionIds } },
@@ -54,7 +92,7 @@ function revalidateJob(jobId: string) {
 export async function autoAssignDayAction(regionId: string, date: string): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, regionId);
+    await assertOwnRegion(ctx, regionId);
     const res = await autoAssignDay(regionId, date, actorOf(ctx));
     revalidatePath("/admin/calendar");
     revalidatePath("/admin/jobs");
@@ -72,7 +110,8 @@ export async function assignAction(
 ): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, await jobRegionId(jobId));
+    await assertJobAccess(ctx, jobId);
+    await assertOwnCleaner(ctx, cleanerId);
     const res = await assignCleaner(jobId, cleanerId, actorOf(ctx), { force });
     revalidateJob(jobId);
     if (!res.ok) return { ok: false, message: res.message };
@@ -85,7 +124,7 @@ export async function assignAction(
 export async function unassignAction(jobId: string, cleanerId: string): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, await jobRegionId(jobId));
+    await assertJobAccess(ctx, jobId);
     await unassignCleaner(jobId, cleanerId, actorOf(ctx));
     revalidateJob(jobId);
     return { ok: true };
@@ -102,7 +141,8 @@ export async function moveAssignmentAction(
 ): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, await jobRegionId(jobId));
+    await assertJobAccess(ctx, jobId);
+    if (toCleanerId) await assertOwnCleaner(ctx, toCleanerId);
     const actor = actorOf(ctx);
     if (toCleanerId) {
       const res = await assignCleaner(jobId, toCleanerId, actor);
@@ -127,7 +167,7 @@ export async function transitionAction(
 ): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, await jobRegionId(jobId));
+    await assertJobAccess(ctx, jobId);
     await prisma.$transaction(async (tx) => {
       await transitionJob(tx, jobId, to, actorOf(ctx), note ? { note } : {});
       if (to === "COMPLETED") {
@@ -151,7 +191,7 @@ export async function rescheduleAction(
 ): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, await jobRegionId(jobId));
+    await assertJobAccess(ctx, jobId);
     const res = await rescheduleJob(
       { jobId, scheduledDate, windowId, actor: actorOf(ctx), override },
       { loadAvailability, zonedToInstant, localDateToDateColumn },
@@ -171,7 +211,7 @@ export async function cancelJobAction(
 ): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, await jobRegionId(jobId));
+    await assertJobAccess(ctx, jobId);
     const res = await cancelJob(jobId, actorOf(ctx), { reason, waiveFee, skip });
     revalidateJob(jobId);
     return {
@@ -192,7 +232,7 @@ export async function addJobNoteAction(
 ): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, await jobRegionId(jobId));
+    await assertJobAccess(ctx, jobId);
     const text = note.trim();
     if (!text) return { ok: false, message: "Note is empty." };
     await prisma.$transaction([
@@ -218,19 +258,13 @@ export async function addJobNoteAction(
 
 // ── Bookings ───────────────────────────────────────────────────────────────
 
-async function bookingRegionId(bookingId: string) {
-  return (
-    await prisma.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { regionId: true } })
-  ).regionId;
-}
-
 export async function cancelBookingAction(
   bookingId: string,
   reason: string,
 ): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, await bookingRegionId(bookingId));
+    await assertBookingAccess(ctx, bookingId);
     await cancelBooking(bookingId, actorOf(ctx), reason);
     revalidatePath(`/admin/bookings/${bookingId}`);
     revalidatePath("/admin/calendar");
@@ -247,7 +281,7 @@ export async function pauseBookingAction(
 ): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, await bookingRegionId(bookingId));
+    await assertBookingAccess(ctx, bookingId);
     if (until < from) return { ok: false, message: "Pause end must be after start." };
     await pauseBooking(
       bookingId,
@@ -265,7 +299,7 @@ export async function pauseBookingAction(
 export async function resumeBookingAction(bookingId: string): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, await bookingRegionId(bookingId));
+    await assertBookingAccess(ctx, bookingId);
     await resumeBooking(bookingId);
     revalidatePath(`/admin/bookings/${bookingId}`);
     return { ok: true };
@@ -280,7 +314,7 @@ export async function updateBookingNotesAction(
 ): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, await bookingRegionId(bookingId));
+    await assertBookingAccess(ctx, bookingId);
     await prisma.booking.update({
       where: { id: bookingId },
       data: { internalNotes: internalNotes.trim() || null },
@@ -297,7 +331,7 @@ export async function updateBookingNotesAction(
 export async function chargeNowAction(jobId: string, force = false): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, await jobRegionId(jobId));
+    await assertJobAccess(ctx, jobId);
     const res = await createServiceCharge(jobId, actorOf(ctx), { force });
     revalidateJob(jobId);
     revalidatePath("/admin/payments");
@@ -315,10 +349,11 @@ export async function refundAction(
 ): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    const charge = await prisma.charge.findUniqueOrThrow({
-      where: { id: chargeId },
+    const charge = await prisma.charge.findFirst({
+      where: { id: chargeId, organizationId: ctx.orgId },
       include: { job: { select: { regionId: true } } },
     });
+    if (!charge) throw new Error("Charge not found.");
     // Charges outside a region (e.g. gift card purchases) are refundable by super admins only.
     if (charge.job) assertRegionAccess(ctx, charge.job.regionId);
     else if (!ctx.isSuperAdmin) throw new ForbiddenError("Only a super admin can refund this.");
@@ -334,7 +369,7 @@ export async function refundAction(
 export async function waiveAction(jobId: string, note: string): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, await jobRegionId(jobId));
+    await assertJobAccess(ctx, jobId);
     await waiveJobPayment(jobId, actorOf(ctx), note);
     revalidateJob(jobId);
     revalidatePath("/admin/payments");
@@ -382,8 +417,17 @@ export async function saveCleanerAction(
   try {
     const ctx = await adminCtx();
     const d = cleanerSchema.parse(raw);
-    assertRegionAccess(ctx, d.homeRegionId);
-    for (const r of d.regionIds) assertRegionAccess(ctx, r);
+    for (const r of new Set([d.homeRegionId, ...d.regionIds])) await assertOwnRegion(ctx, r);
+    if (d.id) {
+      // Editing: a cleaner of this company, based in a region the caller manages (as on the
+      // cleaner's page), so nobody can move another region's cleaner into their own.
+      const existing = await prisma.cleaner.findFirst({
+        where: { id: d.id, organizationId: ctx.orgId },
+        select: { homeRegionId: true },
+      });
+      if (!existing) throw new Error("Cleaner not found.");
+      assertRegionAccess(ctx, existing.homeRegionId);
+    }
     const email = d.email.toLowerCase();
     const id = await prisma.$transaction(async (tx) => {
       // Invite: a User row with the CLEANER role lets them log in via magic link / OTP.
@@ -471,6 +515,7 @@ export async function saveCleanerAction(
 export async function anonymizeCustomerAction(customerId: string): Promise<ActionResult> {
   try {
     const ctx = await getCtx("SUPER_ADMIN");
+    await assertCustomerAccess(ctx, customerId);
     const open = await prisma.job.count({
       where: {
         customerId,
@@ -511,6 +556,12 @@ export async function updateCustomerNotesAction(
 
 // ── Regions ────────────────────────────────────────────────────────────────
 
+/** An arrival window of that region (capacity and blackouts are set per region and window). */
+async function assertRegionWindow(regionId: string, windowId: string): Promise<void> {
+  const ok = await prisma.arrivalWindow.count({ where: { id: windowId, regionId } });
+  if (!ok) throw new Error("That arrival window isn't in this region.");
+}
+
 const regionSchema = z.object({
   name: z.string().trim().min(1),
   phone: z.string().trim().optional(),
@@ -533,7 +584,7 @@ export async function updateRegionAction(
   try {
     const ctx = await getCtx("SUPER_ADMIN");
     const d = regionSchema.parse(raw);
-    assertRegionAccess(ctx, regionId);
+    await assertOwnRegion(ctx, regionId);
     await prisma.region.update({
       where: { id: regionId },
       data: { ...d, email: d.email || null, phone: d.phone || null },
@@ -554,7 +605,8 @@ export async function setCapacityAction(
 ): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, regionId);
+    await assertOwnRegion(ctx, regionId);
+    await assertRegionWindow(regionId, windowId);
     const existing = await prisma.windowCapacity.findFirst({
       where: { regionId, windowId, weekday },
     });
@@ -576,7 +628,8 @@ export async function addBlackoutAction(
 ): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
-    assertRegionAccess(ctx, regionId);
+    await assertOwnRegion(ctx, regionId);
+    if (windowId) await assertRegionWindow(regionId, windowId);
     await prisma.blackoutDate.create({
       data: {
         regionId,
@@ -596,7 +649,7 @@ export async function removeBlackoutAction(id: string): Promise<ActionResult> {
   try {
     const ctx = await adminCtx();
     const b = await prisma.blackoutDate.findUniqueOrThrow({ where: { id } });
-    assertRegionAccess(ctx, b.regionId);
+    await assertOwnRegion(ctx, b.regionId);
     await prisma.blackoutDate.delete({ where: { id } });
     revalidatePath(`/admin/regions/${b.regionId}`);
     return { ok: true };
