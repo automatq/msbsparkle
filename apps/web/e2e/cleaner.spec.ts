@@ -124,7 +124,7 @@ test("cleaner: OTP login, accept assignment, check in, checklist, photo, check o
   expect((await request.get(src)).status()).toBe(401);
   await page.getByTestId("check-out").click();
   await expect(page.getByText("Job complete")).toBeVisible();
-  await expect(page.locator("main").getByText("COMPLETED", { exact: true })).toBeVisible();
+  await expect(page.locator("main").getByText("Completed", { exact: true })).toBeVisible();
 
   // 4. Earnings: 60% of the pre-tax total ($139 -> $83.40 for 2bd/1ba standard).
   await page.goto("/cleaner/earnings");

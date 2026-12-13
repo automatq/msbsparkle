@@ -1,7 +1,7 @@
-import Link from "next/link";
-import { requireRole } from "@/modules/auth/session";
+import { Bar } from "@/components/marketing/site-bar";
+import { PortalHeader } from "@/components/portal/portal-header";
 import { signOut } from "@/modules/auth/config";
-import { Button } from "@/components/ui/button";
+import { requireRole } from "@/modules/auth/session";
 
 export default async function CustomerLayout({ children }: LayoutProps<"/">) {
   const ctx = await requireRole("/login");
@@ -12,21 +12,26 @@ export default async function CustomerLayout({ children }: LayoutProps<"/">) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8">
-      <header className="mb-8 flex items-center justify-between">
-        <nav className="flex gap-4 text-sm">
-          <Link href="/account">Bookings</Link>
-          <Link href="/account/payment">Payment</Link>
-          <Link href="/account/settings">Settings</Link>
-        </nav>
-        <form action={logout} className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>{ctx.email}</span>
-          <Button variant="outline" size="sm" type="submit">
+    <div className="flex min-h-screen flex-col">
+      <PortalHeader>
+        <span className="hidden truncate sm:inline">{ctx.email}</span>
+        <form action={logout}>
+          <button type="submit" className="transition-colors hover:text-foreground">
             Sign out
-          </Button>
+          </button>
         </form>
-      </header>
-      {children}
+      </PortalHeader>
+      {/* The bottom padding keeps the last line clear of the bar. */}
+      <main className="mx-auto w-full max-w-5xl flex-1 px-6 pt-4 pb-32">{children}</main>
+      <Bar
+        label="Account"
+        links={[
+          { href: "/account", label: "Visits", exact: true },
+          { href: "/account/payment", label: "Payment" },
+          { href: "/account/settings", label: "Settings" },
+        ]}
+        action={{ href: "/account/rebook", label: "Book a clean", compact: true }}
+      />
     </div>
   );
 }

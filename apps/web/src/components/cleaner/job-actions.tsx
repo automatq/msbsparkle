@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { ArrowRight, Check } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { compressImage } from "@/components/cleaner/compress-image";
 import {
@@ -46,16 +48,17 @@ export function OfferButtons({ jobId }: { jobId: string }) {
   return (
     <div className="flex gap-2">
       <Button
-        className="flex-1"
+        className="h-16 flex-1 justify-between rounded-3xl px-6 text-lg"
         disabled={pending}
         onClick={() => run(() => respondToOfferAction(jobId, true))}
         data-testid="accept"
       >
-        Accept
+        <span className="wide font-semibold">Accept</span>
+        <ArrowRight className="size-5" aria-hidden />
       </Button>
       <Button
-        className="flex-1"
-        variant="outline"
+        className="h-16 rounded-3xl px-6 text-lg"
+        variant="secondary"
         disabled={pending}
         onClick={() => {
           if (window.confirm("Decline this job?")) run(() => respondToOfferAction(jobId, false));
@@ -81,7 +84,7 @@ export function ProgressButtons({
   const { run, pending } = useRun();
   if (checkedOut)
     return (
-      <p className="rounded-lg bg-emerald-50 p-3 text-center text-sm text-emerald-800">
+      <p className="wide text-xl font-semibold text-success">
         You&apos;re checked out of this job.
       </p>
     );
@@ -90,8 +93,8 @@ export function ProgressButtons({
       <div className="flex gap-2">
         {canGoEnRoute ? (
           <Button
-            variant="outline"
-            className="flex-1"
+            variant="secondary"
+            className="h-16 rounded-3xl px-6 text-lg"
             disabled={pending}
             onClick={() => run(async () => enRouteAction(jobId, await position()))}
           >
@@ -99,26 +102,26 @@ export function ProgressButtons({
           </Button>
         ) : null}
         <Button
-          className="flex-1"
-          size="lg"
+          className="h-16 flex-1 justify-between rounded-3xl px-6 text-lg"
           disabled={pending}
           onClick={() => run(async () => checkInAction(jobId, await position()))}
           data-testid="check-in"
         >
-          {pending ? "…" : "Check in"}
+          <span className="wide font-semibold">{pending ? "…" : "Check in"}</span>
+          <ArrowRight className="size-5" aria-hidden />
         </Button>
       </div>
     );
   }
   return (
     <Button
-      className="w-full"
-      size="lg"
+      className="h-16 w-full justify-between rounded-3xl px-6 text-lg"
       disabled={pending}
       onClick={() => run(async () => checkOutAction(jobId, await position()))}
       data-testid="check-out"
     >
-      {pending ? "…" : "Check out & complete"}
+      <span className="wide font-semibold">{pending ? "…" : "Check out & complete"}</span>
+      <ArrowRight className="size-5" aria-hidden />
     </Button>
   );
 }
@@ -137,37 +140,56 @@ export function Checklist({
   const sections = [...new Set(local.map((i) => i.section))];
   const done = local.filter((i) => i.done).length;
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
+    <div className="mt-4 space-y-6">
+      <div className="flex gap-1" aria-label={`${done} of ${local.length} done`}>
+        {local.map((i) => (
+          <span
+            key={i.id}
+            className={cn("h-1.5 flex-1 rounded-full", i.done ? "bg-hue" : "bg-well-strong")}
+          />
+        ))}
+      </div>
+      <p className="-mt-4 text-sm text-muted-foreground">
         {done}/{local.length} done
       </p>
       {sections.map((s) => (
         <div key={s}>
-          <p className="mb-1 text-sm font-medium">{s}</p>
-          <ul className="space-y-1">
+          <p className="wide mb-1 font-semibold">{s}</p>
+          <ul className="border-t border-foreground">
             {local
               .filter((i) => i.section === s)
               .map((i) => (
-                <li key={i.id}>
+                <li key={i.id} className="border-b">
                   <label
-                    className={`flex items-center gap-3 rounded-lg border p-3 text-sm ${i.done ? "bg-muted/40 line-through" : ""}`}
+                    className={cn(
+                      "flex min-h-14 cursor-pointer items-center gap-3 py-3",
+                      i.done && "text-muted-foreground line-through",
+                    )}
                   >
-                    <input
-                      type="checkbox"
-                      className="size-5"
-                      checked={i.done}
-                      disabled={!editable}
-                      onChange={(e) => {
-                        const next = e.target.checked;
-                        setLocal((l) => l.map((x) => (x.id === i.id ? { ...x, done: next } : x)));
-                        run(() => toggleChecklistAction(jobId, i.id, next));
-                      }}
-                      data-testid={`check-${i.id}`}
-                    />
+                    <span className="relative flex shrink-0">
+                      <input
+                        type="checkbox"
+                        className="peer size-6 shrink-0 cursor-pointer appearance-none rounded-full bg-background inset-ring-[1.5px] inset-ring-input transition-colors checked:bg-hue checked:inset-ring-hue disabled:cursor-not-allowed"
+                        checked={i.done}
+                        disabled={!editable}
+                        onChange={(e) => {
+                          const next = e.target.checked;
+                          setLocal((l) => l.map((x) => (x.id === i.id ? { ...x, done: next } : x)));
+                          run(() => toggleChecklistAction(jobId, i.id, next));
+                        }}
+                        data-testid={`check-${i.id}`}
+                      />
+                      <Check
+                        aria-hidden
+                        className="pointer-events-none absolute inset-0 m-auto size-3.5 text-hue-ink opacity-0 peer-checked:opacity-100"
+                      />
+                    </span>
                     <span>
                       {i.label}
                       {i.requiresPhoto ? (
-                        <span className="ml-1 text-xs text-amber-700">photo</span>
+                        <span className="ml-1.5 text-xs font-medium text-warning no-underline">
+                          photo
+                        </span>
                       ) : null}
                     </span>
                   </label>
@@ -191,7 +213,10 @@ export function PhotoUpload({
   const ref = useRef<HTMLInputElement>(null);
   return (
     <label
-      className={`flex cursor-pointer items-center justify-center rounded-lg border border-dashed p-3 text-sm ${pending ? "opacity-50" : ""}`}
+      className={cn(
+        "flex h-12 cursor-pointer items-center justify-center rounded-full bg-well text-sm font-medium transition-colors hover:bg-well-strong",
+        pending && "opacity-50",
+      )}
     >
       <input
         ref={ref}

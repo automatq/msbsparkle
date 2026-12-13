@@ -5,6 +5,7 @@ import { loadStripe } from "@stripe/stripe-js";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { STRIPE_APPEARANCE } from "@/components/booking/stripe-appearance";
 import { Button } from "@/components/ui/button";
 import { finishAddCardAction, startAddCardAction } from "@/modules/customer/actions";
 
@@ -22,8 +23,7 @@ export function AddCard({ configured }: { configured: boolean }) {
   if (!secret) {
     return (
       <Button
-        variant="outline"
-        size="sm"
+        variant="secondary"
         onClick={async () => {
           const r = await startAddCardAction();
           if (r.ok) setSecret(r.clientSecret);
@@ -37,7 +37,7 @@ export function AddCard({ configured }: { configured: boolean }) {
   return (
     <Elements
       stripe={stripePromise}
-      options={{ clientSecret: secret, appearance: { theme: "stripe" } }}
+      options={{ clientSecret: secret, appearance: STRIPE_APPEARANCE }}
     >
       <Form onDone={() => setSecret(null)} />
     </Elements>
@@ -51,7 +51,7 @@ function Form({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
     <form
-      className="space-y-3"
+      className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!stripe || !elements) return;
@@ -76,10 +76,10 @@ function Form({ onDone }: { onDone: () => void }) {
     >
       <PaymentElement />
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={!stripe || busy}>
+        <Button type="submit" disabled={!stripe || busy}>
           {busy ? "Saving…" : "Save card"}
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+        <Button type="button" variant="ghost" onClick={onDone}>
           Cancel
         </Button>
       </div>

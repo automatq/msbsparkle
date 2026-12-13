@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { StatusBadge } from "@/components/admin/ui";
+import { ArrowLeft } from "lucide-react";
 import { SeriesControls } from "@/components/customer/panels";
+import { RoomStrip, homeBlocks } from "@/components/marketing/room-strip";
+import { StatusWord } from "@/components/ui/status-word";
 import { requireRole } from "@/modules/auth/session";
 import { customerForCtx } from "@/modules/customer/queries";
 import { prisma } from "@/modules/db/client";
-import { dateColumnToLocalDate } from "@/modules/shared/dates";
+import { serviceHue } from "@/modules/marketing/hues";
+import { formatInZone } from "@/modules/shared/dates";
 import { formatCents } from "@/modules/shared/money";
 
 export const dynamic = "force-dynamic";
@@ -40,79 +43,113 @@ export default async function CustomerBookingPage({ params }: PageProps<"/accoun
   });
   if (!b || b.customerId !== customer.id) notFound();
   const extras = b.extras as { slug: string; qty: number }[];
+  const hue = serviceHue(b.service.slug);
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-xs text-muted-foreground">
-          <Link href="/account" className="hover:underline">
-            Your bookings
-          </Link>
-        </p>
-        <h1 className="flex items-center gap-3 text-2xl font-semibold">
-          {b.service.name} <StatusBadge status={b.status} />
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {FREQ[b.frequency]} · {b.window.label} · {b.bookingNumber}
-        </p>
-      </div>
-      <div className="grid gap-6 md:grid-cols-3">
-        <div className="space-y-2 md:col-span-2">
-          <h2 className="text-sm font-medium text-muted-foreground">Visits</h2>
-          <ul className="divide-y rounded-xl border text-sm">
+    <div data-hue={hue}>
+      <Link
+        href="/account"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" aria-hidden />
+        Your visits
+      </Link>
+      <h1 className="mt-4 text-5xl font-semibold sm:text-6xl">
+        {b.service.name} <StatusWord status={b.status} className="align-middle text-base" />
+      </h1>
+      <p className="mt-3 flex flex-wrap gap-x-5 text-muted-foreground">
+        <span className="font-medium text-foreground">{FREQ[b.frequency]}</span>
+        <span>{b.window.label}</span>
+        <span className="narrow">{b.bookingNumber}</span>
+      </p>
+      <RoomStrip
+        hue={hue}
+        blocks={homeBlocks({
+          bedrooms: b.bedrooms,
+          bathrooms: Number(b.bathrooms),
+          extras: extras.length,
+        })}
+        size="lg"
+        className="mt-8"
+      />
+      <div className="mt-12 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+        <section>
+          <h2 className="text-2xl font-semibold">Visits</h2>
+          <ul className="mt-5 border-t border-foreground">
             {b.jobs.map((j) => (
-              <li key={j.id} className="flex items-center justify-between gap-2 p-3">
-                <span>
-                  {dateColumnToLocalDate(j.scheduledDate)} · {j.windowStartLocal}
-                  {j.assignments.length
-                    ? ` · ${j.assignments.map((a) => a.cleaner.firstName).join(", ")}`
-                    : ""}
+              <li
+                key={j.id}
+                className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b py-3.5"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium">
+                    {formatInZone(j.scheduledStartAt, b.region.timezone, "EEE, MMM d")}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {j.windowStartLocal}
+                    {j.assignments.length
+                      ? ` · ${j.assignments.map((a) => a.cleaner.firstName).join(", ")}`
+                      : ""}
+                  </span>
                 </span>
-                <span className="flex items-center gap-2">
-                  <span>{formatCents(j.activeQuote?.totalCents ?? 0)}</span>
-                  <StatusBadge status={j.status} />
-                </span>
+                <span className="narrow">{formatCents(j.activeQuote?.totalCents ?? 0)}</span>
+                <StatusWord status={j.status} className="w-28 justify-end" />
               </li>
             ))}
           </ul>
-          <p className="text-xs text-muted-foreground">
+          <p className="mt-4 text-sm text-muted-foreground">
             Reschedule or cancel individual visits from{" "}
-            <Link href="/account" className="underline">
-              your bookings
+            <Link href="/account" className="text-foreground underline underline-offset-4">
+              your visits
             </Link>
             . New visits are added automatically up to 8 weeks ahead.
           </p>
-        </div>
-        <div className="space-y-4 text-sm">
-          <div className="rounded-xl border p-3">
-            <p className="font-medium">
+        </section>
+        <aside className="space-y-5 rounded-3xl bg-well p-6">
+          <div>
+            <p className="text-sm text-muted-foreground">Where</p>
+            <p className="mt-1 font-semibold">
               {b.address.line1}
               {b.address.line2 ? `, ${b.address.line2}` : ""}
             </p>
             <p className="text-muted-foreground">
               {b.address.city} {b.address.postalCode}
             </p>
-            <p className="mt-1 text-muted-foreground">
-              {b.bedrooms} bd · {b.bathrooms.toString()} ba
-              {extras.length
-                ? ` · ${extras.map((e) => e.slug.replaceAll("-", " ")).join(", ")}`
-                : ""}
+          </div>
+          <div className="border-t pt-5">
+            <p className="text-sm text-muted-foreground">Home</p>
+            <p className="mt-1">
+              {b.bedrooms === 0
+                ? "Studio"
+                : `${b.bedrooms} ${b.bedrooms === 1 ? "bedroom" : "bedrooms"}`}{" "}
+              · {b.bathrooms.toString()} {Number(b.bathrooms) === 1 ? "bathroom" : "bathrooms"}
             </p>
-            <p className="mt-1 text-muted-foreground">
+            {extras.length ? (
+              <p className="text-muted-foreground">
+                {extras.map((e) => e.slug.replaceAll("-", " ")).join(", ")}
+              </p>
+            ) : null}
+          </div>
+          <div className="border-t pt-5">
+            <p className="text-sm text-muted-foreground">Card</p>
+            <p className="mt-1">
               {b.paymentMethod
                 ? `${b.paymentMethod.brand} •••• ${b.paymentMethod.last4}`
-                : "No card on file"}{" "}
-              ·{" "}
-              <Link href="/account/payment" className="underline">
-                payment
-              </Link>
+                : "No card on file"}
             </p>
+            <Link
+              href="/account/payment"
+              className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+            >
+              Payment settings
+            </Link>
           </div>
           {b.status !== "CANCELLED" && b.status !== "COMPLETED" && b.frequency !== "ONE_TIME" ? (
-            <div className="rounded-xl border p-3">
+            <div className="border-t pt-5">
               <SeriesControls bookingId={b.id} status={b.status} />
             </div>
           ) : null}
-        </div>
+        </aside>
       </div>
     </div>
   );
