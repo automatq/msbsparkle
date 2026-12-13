@@ -28,9 +28,17 @@ const COLORS: Record<string, MantineColor> = {
   PUBLISHED: "teal",
   ARCHIVED: "gray",
   SUCCEEDED: "teal",
+  ONBOARDING: "yellow",
+  INACTIVE: "gray",
+  SUSPENDED: "red",
+  REQUESTED: "yellow",
+  APPROVED: "teal",
+  DENIED: "gray",
+  CLEARED: "teal",
+  EXPIRED: "orange",
 };
 
-/** Booking, job, payment and charge statuses as Mantine badges (Mantine pages; others use StatusBadge). */
+/** Booking, job, payment, charge, cleaner and time-off statuses as Mantine badges (Mantine pages; others use StatusBadge). */
 export function StatusPill({ status }: { status: string }) {
   return (
     <Badge color={COLORS[status] ?? "gray"} variant="light" radius="sm" tt="none" fw={500}>

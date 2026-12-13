@@ -1,4 +1,3 @@
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { StatusPill } from "@/components/admin/mantine/status-badge";
 import { UnassignButton } from "@/components/admin/mantine/job-detail";
@@ -10,19 +9,13 @@ import { suggestCleaners } from "@/modules/scheduling/dispatch";
 import { formatInZone } from "@/modules/shared/dates";
 import { formatCents } from "@/modules/shared/money";
 import { Fact, Facts, Inspector, Section } from "../shell/inspector";
+import { addressLine, Contact, FullLink, Gone, Head, Note, OPEN_VISIT } from "./parts";
 import { AssignButton, ChargeButton } from "./visit-actions";
 
-const DONE = ["COMPLETED", "CANCELLED", "SKIPPED", "NO_SHOW"];
 /** How many suggested cleaners the panel shows; the full page has the rest. */
 const PICKS = 3;
 
-type Address = {
-  line1: string;
-  line2?: string | null;
-  city: string;
-  postalCode: string;
-  entryInstructions?: string | null;
-};
+type Address = Parameters<typeof addressLine>[0] & { entryInstructions?: string | null };
 
 /**
  * One visit beside the list of visits: when, who cleans (and who could, one press each), whose
@@ -55,14 +48,12 @@ export async function VisitInspector({
   });
   if (!job)
     return (
-      <Inspector id={id} label="Visit" closeHref={closeHref}>
-        <p className="pr-10 text-sm text-muted-foreground">
-          This visit isn&apos;t in your list any more.
-        </p>
-      </Inspector>
+      <Gone id={id} label="Visit" closeHref={closeHref}>
+        This visit isn&apos;t in your list any more.
+      </Gone>
     );
 
-  const open = !DONE.includes(job.status);
+  const open = (OPEN_VISIT as readonly string[]).includes(job.status);
   const onJob = new Set(job.assignments.map((a) => a.cleanerId));
   const picks = open
     ? (await suggestCleaners(job.id)).filter((s) => !onJob.has(s.id)).slice(0, PICKS)
@@ -73,31 +64,27 @@ export async function VisitInspector({
     (job.paymentStatus === "UNPAID" || job.paymentStatus === "FAILED");
   const addr = job.addressSnapshot as Address;
   const hours = Math.round((job.estimatedMinutes / 60) * 10) / 10;
-  const full = `/admin/jobs/${job.id}`;
 
   return (
     <Inspector id={job.id} label={`Visit ${job.booking.bookingNumber}`} closeHref={closeHref}>
-      <header className="mb-5 pr-10">
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span data-hue={serviceHue(job.service.slug)} className="h-3 w-1 rounded-sm bg-hue" />
-          {job.service.name} ·{" "}
-          <Link href={`/admin/bookings/${job.bookingId}`} className="font-mono hover:underline">
-            {job.booking.bookingNumber}
-          </Link>
-        </p>
-        <h2 className="wide mt-1.5 text-xl font-semibold">
-          {formatInZone(job.scheduledStartAt, job.timezone, "EEEE, MMMM d")}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {job.windowStartLocal}–{job.windowEndLocal} · about {hours}h · {job.region.name}
-        </p>
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          <span data-testid="inspector-status" data-status={job.status}>
-            <StatusPill status={job.status} />
-          </span>
-          <StatusPill status={job.paymentStatus} />
-        </div>
-      </header>
+      <Head
+        kicker={
+          <>
+            <span data-hue={serviceHue(job.service.slug)} className="h-3 w-1 rounded-sm bg-hue" />
+            {job.service.name} ·{" "}
+            <Link href={`/admin/bookings/${job.bookingId}`} className="font-mono hover:underline">
+              {job.booking.bookingNumber}
+            </Link>
+          </>
+        }
+        title={formatInZone(job.scheduledStartAt, job.timezone, "EEEE, MMMM d")}
+        sub={`${job.windowStartLocal}–${job.windowEndLocal} · about ${hours}h · ${job.region.name}`}
+      >
+        <span data-testid="inspector-status" data-status={job.status}>
+          <StatusPill status={job.status} />
+        </span>
+        <StatusPill status={job.paymentStatus} />
+      </Head>
 
       {best ? (
         <div className="mb-5">
@@ -165,24 +152,10 @@ export async function VisitInspector({
             {job.customer.firstName} {job.customer.lastName}
           </Link>
         </p>
-        <p className="text-sm text-muted-foreground">
-          {addr.line1}
-          {addr.line2 ? `, ${addr.line2}` : ""}, {addr.city} {addr.postalCode}
-        </p>
-        <p className="mt-1 flex flex-wrap gap-x-3 text-sm">
-          {job.customer.phone ? (
-            <a href={`tel:${job.customer.phone}`} className="hover:underline">
-              {job.customer.phone}
-            </a>
-          ) : null}
-          <a href={`mailto:${job.customer.email}`} className="truncate hover:underline">
-            {job.customer.email}
-          </a>
-        </p>
+        <p className="text-sm text-muted-foreground">{addressLine(addr)}</p>
+        <Contact phone={job.customer.phone} email={job.customer.email} />
         {addr.entryInstructions || job.customerNotes ? (
-          <p className="mt-2 rounded-xl bg-background/60 px-3 py-2 text-sm">
-            {[addr.entryInstructions, job.customerNotes].filter(Boolean).join(" · ")}
-          </p>
+          <Note>{[addr.entryInstructions, job.customerNotes].filter(Boolean).join(" · ")}</Note>
         ) : null}
       </Section>
 
@@ -198,14 +171,7 @@ export async function VisitInspector({
         </Facts>
       </Section>
 
-      <Link
-        href={full}
-        data-testid="inspector-full"
-        className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
-      >
-        Open the whole visit
-        <ArrowRight className="size-4" aria-hidden />
-      </Link>
+      <FullLink href={`/admin/jobs/${job.id}`}>Open the whole visit</FullLink>
     </Inspector>
   );
 }

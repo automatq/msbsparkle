@@ -15,10 +15,19 @@ import {
 import type { Prisma } from "@/generated/prisma/client";
 import Link from "next/link";
 import { Suspense } from "react";
+import { CustomerInspector } from "@/components/admin/inspectors/customer-inspector";
 import { PageHeader } from "@/components/admin/mantine/page-header";
 import { SortTh } from "@/components/admin/mantine/sort-th";
 import { FilterBar, Pager, SearchFilter, SelectFilter } from "@/components/admin/mantine/url-state";
-import { PAGE_SIZE, pageParam, param, skipTake, sortParam } from "@/modules/admin/list-params";
+import { InspectorLoading, WithInspector } from "@/components/admin/shell/inspector";
+import {
+  hrefWith,
+  PAGE_SIZE,
+  pageParam,
+  param,
+  skipTake,
+  sortParam,
+} from "@/modules/admin/list-params";
 import { visibleRegions } from "@/modules/admin/regions";
 import { requireRole } from "@/modules/auth/session";
 import { prisma } from "@/modules/db/client";
@@ -36,6 +45,10 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
   const regionId = param(p, "region");
   const page = pageParam(p);
   const sort = sortParam(p, SORTS, { key: "created", dir: "desc" });
+  // A customer opened beside the list; the list then keeps only what tells the rows apart.
+  const openId = param(p, "open");
+  const compact = openId !== "";
+  const openHref = (id: string) => hrefWith("/admin/customers", p, { open: id });
 
   const where: Prisma.CustomerWhereInput = {
     organizationId: ctx.orgId,
@@ -85,7 +98,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
   ]);
   const th = { path: "/admin/customers", params: p, current: sort };
 
-  return (
+  const list = (
     <Stack gap="lg">
       <PageHeader
         title="Customers"
@@ -109,31 +122,38 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
       </Suspense>
 
       <Paper p={0}>
-        <TableScrollContainer minWidth={760}>
+        <TableScrollContainer minWidth={compact ? 420 : 760}>
           <Table stickyHeader striped>
             <TableThead>
               <TableTr>
                 <SortTh {...th} sortKey="name">
                   Name
                 </SortTh>
-                <TableTh>Phone</TableTh>
+                {compact ? null : <TableTh>Phone</TableTh>}
                 <TableTh>Region</TableTh>
                 <SortTh {...th} sortKey="bookings" firstDir="desc" ta="right">
                   Bookings
                 </SortTh>
-                <TableTh ta="right">Visits</TableTh>
-                <SortTh {...th} sortKey="created" firstDir="desc">
-                  Since
-                </SortTh>
+                {compact ? null : <TableTh ta="right">Visits</TableTh>}
+                {compact ? null : (
+                  <SortTh {...th} sortKey="created" firstDir="desc">
+                    Since
+                  </SortTh>
+                )}
               </TableTr>
             </TableThead>
             <TableTbody>
               {customers.map((c) => (
-                <TableTr key={c.id}>
+                <TableTr
+                  key={c.id}
+                  aria-current={c.id === openId ? "true" : undefined}
+                  className="aria-current:bg-well-strong!"
+                >
                   <TableTd>
                     <Group gap={6} wrap="nowrap">
                       <Link
-                        href={`/admin/customers/${c.id}`}
+                        href={openHref(c.id)}
+                        scroll={false}
                         className="font-medium hover:underline"
                       >
                         {c.firstName} {c.lastName}
@@ -153,26 +173,32 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
                       {c.email}
                     </Text>
                   </TableTd>
-                  <TableTd style={{ whiteSpace: "nowrap" }}>
-                    {c.phone ?? <Text c="dimmed">—</Text>}
-                  </TableTd>
+                  {compact ? null : (
+                    <TableTd style={{ whiteSpace: "nowrap" }}>
+                      {c.phone ?? <Text c="dimmed">—</Text>}
+                    </TableTd>
+                  )}
                   <TableTd>{c.addresses[0]?.region.name ?? <Text c="dimmed">—</Text>}</TableTd>
                   <TableTd ta="right" style={{ fontVariantNumeric: "tabular-nums" }}>
                     {c._count.bookings}
                   </TableTd>
-                  <TableTd ta="right" style={{ fontVariantNumeric: "tabular-nums" }}>
-                    {c._count.jobs}
-                  </TableTd>
-                  <TableTd style={{ whiteSpace: "nowrap" }}>
-                    <Text size="sm" c="dimmed">
-                      {c.createdAt.toLocaleDateString(locale)}
-                    </Text>
-                  </TableTd>
+                  {compact ? null : (
+                    <TableTd ta="right" style={{ fontVariantNumeric: "tabular-nums" }}>
+                      {c._count.jobs}
+                    </TableTd>
+                  )}
+                  {compact ? null : (
+                    <TableTd style={{ whiteSpace: "nowrap" }}>
+                      <Text size="sm" c="dimmed">
+                        {c.createdAt.toLocaleDateString(locale)}
+                      </Text>
+                    </TableTd>
+                  )}
                 </TableTr>
               ))}
               {customers.length === 0 ? (
                 <TableTr>
-                  <TableTd colSpan={6}>
+                  <TableTd colSpan={compact ? 3 : 6}>
                     <Text ta="center" c="dimmed" py="xl">
                       {q || regionId ? "No customers match these filters." : "No customers yet."}
                     </Text>
@@ -188,5 +214,20 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
         <Pager page={page} pageSize={PAGE_SIZE} total={total} />
       </Suspense>
     </Stack>
+  );
+
+  const closeHref = hrefWith("/admin/customers", p, { open: null });
+  return (
+    <WithInspector
+      inspector={
+        openId ? (
+          <Suspense key={openId} fallback={<InspectorLoading closeHref={closeHref} />}>
+            <CustomerInspector ctx={ctx} id={openId} closeHref={closeHref} />
+          </Suspense>
+        ) : null
+      }
+    >
+      {list}
+    </WithInspector>
   );
 }
