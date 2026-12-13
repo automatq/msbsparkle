@@ -32,6 +32,7 @@ export function Inspector({
   id,
   label,
   closeHref,
+  loading = false,
   children,
 }: {
   /** What is open; when it changes, the panel starts again from the top. */
@@ -39,6 +40,8 @@ export function Inspector({
   /** Names the panel for screen readers. */
   label: string;
   closeHref: string;
+  /** Standing in while what was opened is on its way (both are in the page for a moment). */
+  loading?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -55,7 +58,8 @@ export function Inspector({
         key={id}
         aria-label={label}
         tabIndex={-1}
-        data-testid="inspector"
+        aria-busy={loading || undefined}
+        data-testid={loading ? "inspector-loading" : "inspector"}
         className={cn(
           "fixed inset-x-0 bottom-0 z-[61] max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-3xl bg-well p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-lift outline-none",
           "lg:sticky lg:top-6 lg:z-auto lg:max-h-[calc(100dvh-12.5rem)] lg:w-[24rem] lg:shrink-0 lg:rounded-3xl lg:p-6 lg:shadow-none xl:w-[27rem]",
@@ -118,8 +122,8 @@ export function Fact({ label, children }: { label: ReactNode; children: ReactNod
 /** The panel while what was opened is on its way. */
 export function InspectorLoading({ closeHref }: { closeHref: string }) {
   return (
-    <Inspector id="loading" label="Loading" closeHref={closeHref}>
-      <div aria-busy="true" className="flex animate-pulse flex-col gap-3 pr-10">
+    <Inspector id="loading" label="Loading" closeHref={closeHref} loading>
+      <div className="flex animate-pulse flex-col gap-3 pr-10">
         <div className="h-3 w-24 rounded-full bg-well-strong" />
         <div className="h-6 w-48 rounded-full bg-well-strong" />
         <div className="h-3 w-36 rounded-full bg-well-strong" />
