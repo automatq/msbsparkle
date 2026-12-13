@@ -22,7 +22,14 @@ export type TimeOffRow = {
 
 const days = (r: TimeOffRow) => (r.from === r.to ? r.from : `${r.from} → ${r.to}`);
 
-function Decide({ row, cleanerId }: { row: TimeOffRow; cleanerId: string }) {
+/** Approve or deny a request (or revoke an approval), one press each. */
+export function DecideTimeOff({
+  row,
+  cleanerId,
+}: {
+  row: Pick<TimeOffRow, "id" | "status">;
+  cleanerId: string;
+}) {
   return (
     <>
       {row.status !== "APPROVED" ? (
@@ -71,7 +78,7 @@ export function PendingTimeOff({ rows }: { rows: TimeOffRow[] }) {
               {r.reason ? <span className="text-muted-foreground"> · {r.reason}</span> : null}
             </span>
             <span className="flex gap-2">
-              <Decide row={r} cleanerId={r.cleaner!.id} />
+              <DecideTimeOff row={r} cleanerId={r.cleaner!.id} />
             </span>
           </li>
         ))}
@@ -99,7 +106,7 @@ export function TimeOffPanel({ cleanerId, rows }: { cleanerId: string; rows: Tim
                 {r.reason ? <span className="text-muted-foreground">{r.reason}</span> : null}
               </span>
               <span className="flex gap-2">
-                <Decide row={r} cleanerId={cleanerId} />
+                <DecideTimeOff row={r} cleanerId={cleanerId} />
                 <ActionButton
                   variant="ghost"
                   confirm={`Remove the time off for ${days(r)}?`}

@@ -229,6 +229,7 @@ test("admin adds time off for a cleaner, revokes it, approves it again and remov
   await page.goto("/admin/cleaners");
   // Sofia (Calgary) isn't used by the other specs, so her schedule stays predictable.
   await page.getByRole("link", { name: /Sofia Marchetti/ }).click();
+  await page.getByTestId("inspector-full").click();
   await page.waitForURL(/\/admin\/cleaners\/[^/]+$/);
   await expect(page.getByText("Time off", { exact: true })).toBeVisible();
 

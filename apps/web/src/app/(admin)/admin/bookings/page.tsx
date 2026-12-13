@@ -13,12 +13,15 @@ import {
 import type { Prisma } from "@/generated/prisma/client";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BookingInspector } from "@/components/admin/inspectors/booking-inspector";
 import { PageHeader } from "@/components/admin/mantine/page-header";
 import { SortTh } from "@/components/admin/mantine/sort-th";
 import { StatusPill } from "@/components/admin/mantine/status-badge";
 import { FilterBar, Pager, SearchFilter, SelectFilter } from "@/components/admin/mantine/url-state";
+import { InspectorLoading, WithInspector } from "@/components/admin/shell/inspector";
 import { buttonVariants } from "@/components/ui/button";
 import {
+  hrefWith,
   PAGE_SIZE,
   oneOf,
   pageParam,
@@ -55,6 +58,10 @@ export default async function BookingsPage({ searchParams }: PageProps<"/admin/b
   const q = param(p, "q").trim();
   const page = pageParam(p);
   const sort = sortParam(p, SORTS, { key: "created", dir: "desc" });
+  // A booking opened beside the list; the list then keeps only what tells the rows apart.
+  const openId = param(p, "open");
+  const compact = openId !== "";
+  const openHref = (id: string) => hrefWith("/admin/bookings", p, { open: id });
 
   const where: Prisma.BookingWhereInput = {
     ...regionWhere(ctx),
@@ -122,7 +129,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/admin/b
     });
   const th = { path: "/admin/bookings", params: p, current: sort };
 
-  return (
+  const list = (
     <Stack gap="lg">
       <PageHeader
         title="Bookings"
@@ -163,7 +170,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/admin/b
       </Suspense>
 
       <Paper p={0}>
-        <TableScrollContainer minWidth={900}>
+        <TableScrollContainer minWidth={compact ? 520 : 900}>
           <Table stickyHeader striped>
             <TableThead>
               <TableTr>
@@ -173,65 +180,80 @@ export default async function BookingsPage({ searchParams }: PageProps<"/admin/b
                 <SortTh {...th} sortKey="customer">
                   Customer
                 </SortTh>
-                <TableTh>Service</TableTh>
-                <TableTh>Frequency</TableTh>
-                <TableTh>Region</TableTh>
+                {compact ? null : <TableTh>Service</TableTh>}
+                {compact ? null : <TableTh>Frequency</TableTh>}
+                {compact ? null : <TableTh>Region</TableTh>}
                 <TableTh>Next visit</TableTh>
-                <TableTh ta="right">Visits</TableTh>
+                {compact ? null : <TableTh ta="right">Visits</TableTh>}
                 <SortTh {...th} sortKey="status">
                   Status
                 </SortTh>
-                <SortTh {...th} sortKey="created" firstDir="desc">
-                  Created
-                </SortTh>
+                {compact ? null : (
+                  <SortTh {...th} sortKey="created" firstDir="desc">
+                    Created
+                  </SortTh>
+                )}
               </TableTr>
             </TableThead>
             <TableTbody>
               {bookings.map((b) => (
-                <TableTr key={b.id}>
+                <TableTr
+                  key={b.id}
+                  aria-current={b.id === openId ? "true" : undefined}
+                  className="aria-current:bg-well-strong!"
+                >
                   <TableTd>
                     <Link
-                      href={`/admin/bookings/${b.id}`}
+                      href={openHref(b.id)}
+                      scroll={false}
                       className="font-mono text-xs font-medium hover:underline"
                     >
                       {b.bookingNumber}
                     </Link>
                   </TableTd>
                   <TableTd>
-                    <Text size="sm">
+                    <Link href={openHref(b.id)} scroll={false} className="text-sm hover:underline">
                       {b.customer.firstName} {b.customer.lastName}
-                    </Text>
-                    <Text size="xs" c="dimmed">
-                      {b.customer.email}
-                    </Text>
+                    </Link>
+                    {compact ? null : (
+                      <Text size="xs" c="dimmed">
+                        {b.customer.email}
+                      </Text>
+                    )}
                   </TableTd>
-                  <TableTd>{b.service.name}</TableTd>
-                  <TableTd>
-                    <Text size="sm">{FREQ[b.frequency]}</Text>
-                    <Text size="xs" c="dimmed">
-                      {b.window.label}
-                    </Text>
-                  </TableTd>
-                  <TableTd>{b.region.name}</TableTd>
+                  {compact ? null : <TableTd>{b.service.name}</TableTd>}
+                  {compact ? null : (
+                    <TableTd>
+                      <Text size="sm">{FREQ[b.frequency]}</Text>
+                      <Text size="xs" c="dimmed">
+                        {b.window.label}
+                      </Text>
+                    </TableTd>
+                  )}
+                  {compact ? null : <TableTd>{b.region.name}</TableTd>}
                   <TableTd style={{ whiteSpace: "nowrap" }}>
                     {b.jobs[0] ? dateLabel(b.jobs[0].scheduledDate) : <Text c="dimmed">—</Text>}
                   </TableTd>
-                  <TableTd ta="right" style={{ fontVariantNumeric: "tabular-nums" }}>
-                    {b._count.jobs}
-                  </TableTd>
+                  {compact ? null : (
+                    <TableTd ta="right" style={{ fontVariantNumeric: "tabular-nums" }}>
+                      {b._count.jobs}
+                    </TableTd>
+                  )}
                   <TableTd>
                     <StatusPill status={b.status} />
                   </TableTd>
-                  <TableTd style={{ whiteSpace: "nowrap" }}>
-                    <Text size="sm" c="dimmed">
-                      {b.createdAt.toLocaleDateString(locale)}
-                    </Text>
-                  </TableTd>
+                  {compact ? null : (
+                    <TableTd style={{ whiteSpace: "nowrap" }}>
+                      <Text size="sm" c="dimmed">
+                        {b.createdAt.toLocaleDateString(locale)}
+                      </Text>
+                    </TableTd>
+                  )}
                 </TableTr>
               ))}
               {bookings.length === 0 ? (
                 <TableTr>
-                  <TableTd colSpan={9}>
+                  <TableTd colSpan={compact ? 4 : 9}>
                     <Text ta="center" c="dimmed" py="xl">
                       No bookings match these filters.
                     </Text>
@@ -247,5 +269,20 @@ export default async function BookingsPage({ searchParams }: PageProps<"/admin/b
         <Pager page={page} pageSize={PAGE_SIZE} total={total} />
       </Suspense>
     </Stack>
+  );
+
+  const closeHref = hrefWith("/admin/bookings", p, { open: null });
+  return (
+    <WithInspector
+      inspector={
+        openId ? (
+          <Suspense key={openId} fallback={<InspectorLoading closeHref={closeHref} />}>
+            <BookingInspector ctx={ctx} id={openId} closeHref={closeHref} />
+          </Suspense>
+        ) : null
+      }
+    >
+      {list}
+    </WithInspector>
   );
 }
